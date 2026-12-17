@@ -43,6 +43,27 @@ Anaconda GoogleTest on the path, point at Homebrew's: `-DGTest_DIR=/opt/homebrew
 Exit code: `0` clean, `2` quality problems, `1` unreadable file. That makes it usable as a
 CI gate ("fail the build if a part isn't watertight").
 
+## Viewer
+
+```bash
+./build/stlview samples/broken_open_box.stl
+```
+
+| Open box: hole outlined in red | Two flipped triangles | Clean torus |
+|---|---|---|
+| ![](docs/open_box.png) | ![](docs/flipped_faces.png) | ![](docs/torus.png) |
+
+Drag to orbit, scroll to zoom. **W** toggles wireframe, **E** toggles highlights, **R** resets the view,
+**S** saves `stlview.bmp`, and **Q** quits. `--snapshot out.bmp [--yaw 30 --pitch 20 --zoom 1.5 --wire]`
+renders one frame to a file without opening a window, which is how the images above were made.
+
+Colors: blue-grey is the front of a face. **Orange is the back of a face**, so flipped triangles, inside-out
+parts and the inside of a mesh seen through a hole show up immediately. **Red** lines are open edges
+(holes) and **magenta** lines are non-manifold edges.
+
+It uses OpenGL 2.1 fixed-function (no shaders) plus GLFW, which CMake downloads if it isn't installed.
+Turn it off with `-DSTL_BUILD_VIEWER=OFF`.
+
 ## Layout
 
 | Path | What |
@@ -52,7 +73,7 @@ CI gate ("fail the build if a part isn't watertight").
 | `src/analysis.cpp` | bounding box, surface area, signed volume, center of mass |
 | `src/quality.cpp` | edge table, watertightness, orientation, topology |
 | `src/shapes.cpp` | box / icosphere / torus generators (for tests + samples) |
-| `apps/` | `stlcheck` and `stlgen` command-line tools |
+| `apps/` | `stlcheck` and `stlgen` command-line tools, `stlview` viewer |
 | `tests/` | GoogleTest suite |
 | `.github/workflows/ci.yml` | builds + tests on Linux, macOS and Windows, then smoke-tests the CLI |
 
@@ -72,11 +93,13 @@ CI gate ("fail the build if a part isn't watertight").
   1 user = hole (boundary edge), 3+ = non-manifold, 2 users walking it the *same* direction = inconsistent winding.
 - **Flipped faces as graph 2-coloring.** BFS across shared edges propagates a "flipped
   relative to the seed" bit. Per connected part, the smaller side is the fewest faces to flip.
+- **Seeing the back of a face.** The viewer uses two-sided lighting with a different
+  material for back faces, so you can see winding errors with no extra work. Back faces are drawn
+  in a separate pass, pushed slightly deeper, so they never bleed through at silhouette edges.
 - **Topology for free.** Euler characteristic `χ = V − E + F`. For a closed surface,
   `genus = (2·parts − χ)/2`: cube 0, torus 1.
 
 ## Next ideas
 
-- Viewer: OpenGL + GLFW, orbit camera, broken edges highlighted in red
 - `--fix`: re-orient flipped faces, drop duplicates/degenerates, write a repaired STL
 - Classify part type with a small ONNX model (ONNX Runtime C++ API)

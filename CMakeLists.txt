@@ -9,6 +9,7 @@ if(NOT CMAKE_BUILD_TYPE)
 endif()
 
 option(STL_BUILD_TESTS "Build unit tests" ON)
+option(STL_BUILD_VIEWER "Build the OpenGL viewer (stlview)" ON)
 
 add_library(stlmesh
   src/mesh.cpp
@@ -28,6 +29,26 @@ target_link_libraries(stlcheck PRIVATE stlmesh)
 
 add_executable(stlgen apps/stlgen.cpp)
 target_link_libraries(stlgen PRIVATE stlmesh)
+
+if(STL_BUILD_VIEWER)
+  find_package(OpenGL REQUIRED)
+  # Use an installed GLFW if there is one, otherwise download it.
+  find_package(glfw3 3.3 CONFIG QUIET)
+  if(NOT glfw3_FOUND)
+    include(FetchContent)
+    set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
+    set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+    set(GLFW_INSTALL OFF CACHE BOOL "" FORCE)
+    set(GLFW_BUILD_WAYLAND OFF CACHE BOOL "" FORCE)  # X11 is enough on Linux
+    FetchContent_Declare(glfw
+      URL https://github.com/glfw/glfw/archive/refs/tags/3.4.tar.gz
+      DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+    FetchContent_MakeAvailable(glfw)
+  endif()
+  add_executable(stlview apps/stlview.cpp)
+  target_link_libraries(stlview PRIVATE stlmesh glfw OpenGL::GL)
+endif()
 
 if(STL_BUILD_TESTS)
   enable_testing()
