@@ -10,6 +10,7 @@ endif()
 
 option(STL_BUILD_TESTS "Build unit tests" ON)
 option(STL_BUILD_VIEWER "Build the OpenGL viewer (stlview)" ON)
+option(STL_BUILD_CLASSIFIER "Build the ONNX part classifier (needs ONNX Runtime)" ON)
 
 add_library(stlmesh
   src/mesh.cpp
@@ -55,6 +56,20 @@ if(STL_BUILD_VIEWER)
   target_link_libraries(stlview PRIVATE stlmesh glfw OpenGL::GL)
 endif()
 
+if(STL_BUILD_CLASSIFIER)
+  find_package(onnxruntime CONFIG QUIET)
+  if(onnxruntime_FOUND)
+    add_library(stlml src/classifier.cpp)
+    target_link_libraries(stlml PUBLIC stlmesh PRIVATE onnxruntime::onnxruntime)
+    target_compile_definitions(stlml PRIVATE
+      STL_DEFAULT_MODEL="${CMAKE_CURRENT_SOURCE_DIR}/models/part_classifier.onnx")
+    add_executable(stlclassify apps/stlclassify.cpp)
+    target_link_libraries(stlclassify PRIVATE stlml)
+  else()
+    message(STATUS "ONNX Runtime not found: skipping stlclassify (brew install onnxruntime)")
+  endif()
+endif()
+
 if(STL_BUILD_TESTS)
   enable_testing()
   # Use an installed GoogleTest if there is one, otherwise download it.
@@ -77,4 +92,11 @@ if(STL_BUILD_TESTS)
   target_link_libraries(stlmesh_tests PRIVATE stlmesh GTest::gtest_main)
   include(GoogleTest)
   gtest_discover_tests(stlmesh_tests)
+
+  if(TARGET stlml)
+    add_executable(stlml_tests tests/test_classifier.cpp)
+    target_link_libraries(stlml_tests PRIVATE stlml GTest::gtest_main)
+    # Loading ONNX Runtime can take seconds on a cold start; list tests at test time.
+    gtest_discover_tests(stlml_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 60)
+  endif()
 endif()
