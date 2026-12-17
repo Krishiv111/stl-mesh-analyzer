@@ -1,5 +1,8 @@
 #include <gtest/gtest.h>
 
+#include <cmath>
+
+#include "stl/analysis.hpp"
 #include "stl/quality.hpp"
 #include "stl/shapes.hpp"
 
@@ -129,4 +132,41 @@ TEST(Quality, DetailsPointAtTheProblems) {
     d = QualityDetails{};
     checkQuality(open, &d);
     EXPECT_EQ(d.boundaryEdges.size(), 4u);
+}
+
+TEST(Shapes, GeneratorsAreCleanSolids) {
+    const double pi = std::acos(-1.0);
+    struct Case {
+        const char* name;
+        Mesh mesh;
+        double volume;
+        long genus;
+    };
+    Case cases[] = {
+        {"cylinder", makeCylinder(2, 5, 256), pi * 4 * 5, 0},
+        {"cone", makeCone(3, 4, 256), pi * 9 * 4 / 3, 0},
+        {"tube", makeTube(3, 2, 4, 256), pi * (9 - 4) * 4, 1},
+        {"l_bracket", makeLBracket(10, 8, 2, 5), (10 * 2 + 2 * 6) * 5, 0},
+    };
+    for (auto& c : cases) {
+        SCOPED_TRACE(c.name);
+        QualityReport q = checkQuality(c.mesh);
+        EXPECT_TRUE(q.ok());
+        EXPECT_EQ(q.genus, c.genus);
+        EXPECT_NEAR(signedVolume(c.mesh), c.volume, 0.002 * c.volume);
+    }
+}
+
+TEST(Shapes, NonConvexExtrusionCap) {
+    // A "U": the ear clipper has to skip the reflex corners.
+    Mesh m = makeExtrusion({{0, 0}, {3, 0}, {3, 3}, {2, 3}, {2, 1}, {1, 1}, {1, 3}, {0, 3}}, 1);
+    EXPECT_TRUE(checkQuality(m).ok());
+    EXPECT_NEAR(signedVolume(m), 7, 1e-9);
+}
+
+TEST(Shapes, TransformedKeepsTopology) {
+    Mesh m = transformed(makeTube(3, 2, 4, 32), [](const Vec3& v) { return Vec3{v.z, v.x * 2, v.y}; });
+    QualityReport q = checkQuality(m);
+    EXPECT_TRUE(q.ok());
+    EXPECT_EQ(q.genus, 1);
 }
