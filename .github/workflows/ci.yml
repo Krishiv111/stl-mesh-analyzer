@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Unit tests
+        run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Smoke test on generated samples
+        shell: bash
+        run: |
+          bin=build; [ -d build/Release ] && bin=build/Release
+          $bin/stlgen samples
+          $bin/stlcheck samples/cube_20mm.stl
+          $bin/stlcheck samples/torus.stl --json
+          # Broken meshes must be flagged (exit code 2).
+          for f in samples/broken_*.stl; do
+            set +e; $bin/stlcheck "$f" > /dev/null; code=$?; set -e
+            [ "$code" -eq 2 ] || { echo "expected $f to fail quality check, got $code"; exit 1; }
+          done
