@@ -1,8 +1,16 @@
 # STL Mesh Analyzer
 
-A C++17 command-line tool that loads 3D CAD models (`.stl`) and checks whether they're
-sound: geometry (area, volume, center of mass, bounding box) plus mesh-quality
-checks (holes, flipped faces, duplicates, inside-out parts, topology).
+A C++17 toolkit that loads 3D CAD models (`.stl`) and checks whether they're sound:
+geometry (area, volume, center of mass, bounding box), mesh-quality checks (holes,
+flipped faces, duplicates, inside-out parts, topology), an OpenGL viewer that shows the
+problems, and a small neural network, run through ONNX Runtime, that guesses the part type.
+
+| Tool | What it does |
+|---|---|
+| `stlcheck` | geometry + quality report, JSON output, CI-friendly exit codes |
+| `stlview` | 3D viewer with holes and flipped faces highlighted |
+| `stlclassify` | part-type classifier (block, plate, rod, sphere, cone, ring, tube, bracket) |
+| `stlgen`, `stldataset` | sample meshes, and training data for the classifier |
 
 ```
 $ stlcheck samples/torus.stl
@@ -29,7 +37,8 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-GoogleTest is used if installed, otherwise CMake downloads it. On a Mac with an old
+GoogleTest and GLFW are used if installed, otherwise CMake downloads them. The classifier
+needs ONNX Runtime (`brew install onnxruntime`) and is skipped without it. On a Mac with an old
 Anaconda GoogleTest on the path, point at Homebrew's: `-DGTest_DIR=/opt/homebrew/lib/cmake/GTest`.
 
 ## Use
@@ -64,6 +73,51 @@ parts and the inside of a mesh seen through a hole show up immediately. **Red** 
 It uses OpenGL 2.1 fixed-function (no shaders) plus GLFW, which CMake downloads if it isn't installed.
 Turn it off with `-DSTL_BUILD_VIEWER=OFF`.
 
+## Part classifier
+
+```
+$ ./build/stlclassify samples/torus.stl samples/cube_20mm.stl
+samples/torus.stl
+  -> ring (100.0%)
+samples/cube_20mm.stl
+  -> block (99.5%)
+```
+
+How it works:
+
+```
+random part generator ──► shapeFeatures() ──► CSV ──► scikit-learn MLP ──► part_classifier.onnx
+        (C++)                  (C++)                      (Python)                │
+                                                                                  ▼
+any .stl file ─────────────► shapeFeatures() ───────────────────────────► ONNX Runtime (C++)
+```
+
+- **Features, not raw triangles.** Every mesh becomes 42 numbers that don't change when the part
+  is moved, rotated or scaled: principal-axis (PCA) spread and extent ratios, compactness
+  (`36πV²/A³`, 1 for a sphere), fill ratio, genus, the share of area facing each principal axis,
+  and a 32-bin **D2 shape distribution** (a histogram of distances between random surface points,
+  Osada et al. 2002).
+- **One feature implementation.** Features are computed in C++ for both training and inference,
+  so the two can't drift apart. The ONNX file stores the class names and feature version, and the
+  C++ side refuses a model trained on a different version.
+- **Training.** `stldataset` generates 600 random parts per class, with random proportions,
+  tessellation and pose. `ml/train.py` trains StandardScaler + MLP(64, 32), checks the exported ONNX
+  against scikit-learn, and writes [ml/metrics.txt](ml/metrics.txt).
+- **Results.** 99.9% on 1,200 held-out parts from an unseen random seed, with one bracket mistaken
+  for a cone. **Caveat:** those test parts come from the same generator as the training parts, so
+  this measures whether the features work, not real-world accuracy. Real CAD parts have fillets,
+  holes and features outside these 8 families, and the model always picks the closest family. Low
+  confidence (<60%) is flagged as "may be none of these."
+
+Retrain:
+
+```bash
+python3 -m venv ml/.venv && ml/.venv/bin/pip install -r ml/requirements.txt
+./build/stldataset ml/data/train.csv --per-class 600 --seed 1
+./build/stldataset ml/data/test.csv  --per-class 150 --seed 999
+ml/.venv/bin/python ml/train.py
+```
+
 ## Layout
 
 | Path | What |
@@ -72,10 +126,14 @@ Turn it off with `-DSTL_BUILD_VIEWER=OFF`.
 | `src/stl_io.cpp` | ASCII + binary STL reader/writer, format auto-detect |
 | `src/analysis.cpp` | bounding box, surface area, signed volume, center of mass |
 | `src/quality.cpp` | edge table, watertightness, orientation, topology |
-| `src/shapes.cpp` | box / icosphere / torus generators (for tests + samples) |
-| `apps/` | `stlcheck` and `stlgen` command-line tools, `stlview` viewer |
+| `src/shapes.cpp` | box, icosphere, torus, extrusion (ear-clipped caps), revolution (lathe) |
+| `src/features.cpp` | rotation-invariant shape features (PCA via Jacobi, D2 histogram) |
+| `src/parts.cpp` | random part generator for training data (random rotation via unit quaternion) |
+| `src/classifier.cpp` | `PartClassifier`: ONNX Runtime inference |
+| `ml/`, `models/` | training script, metrics, trained model (22 KiB) |
+| `apps/` | `stlcheck`, `stlview`, `stlclassify`, `stlgen`, `stldataset` |
 | `tests/` | GoogleTest suite |
-| `.github/workflows/ci.yml` | builds + tests on Linux, macOS and Windows, then smoke-tests the CLI |
+| `.github/workflows/ci.yml` | builds + tests on Linux, macOS and Windows, then smoke-tests the CLI (classifier on macOS) |
 
 ## Talking points
 
@@ -102,4 +160,4 @@ Turn it off with `-DSTL_BUILD_VIEWER=OFF`.
 ## Next ideas
 
 - `--fix`: re-orient flipped faces, drop duplicates/degenerates, write a repaired STL
-- Classify part type with a small ONNX model (ONNX Runtime C++ API)
+- Train the classifier on real CAD data (e.g. the ABC or Thingi10K datasets) instead of synthetic parts

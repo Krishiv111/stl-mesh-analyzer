@@ -18,6 +18,10 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y xorg-dev libgl1-mesa-dev
 
+      - name: Install ONNX Runtime (for the classifier)
+        if: runner.os == 'macOS'
+        run: brew install onnxruntime
+
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 
@@ -39,3 +43,9 @@ jobs:
             set +e; $bin/stlcheck "$f" > /dev/null; code=$?; set -e
             [ "$code" -eq 2 ] || { echo "expected $f to fail quality check, got $code"; exit 1; }
           done
+
+      - name: Classifier smoke test
+        if: runner.os == 'macOS'
+        run: |
+          ./build/stlclassify samples/torus.stl samples/sphere_r10.stl samples/cube_20mm.stl
+          ./build/stlclassify samples/torus.stl --json | grep -q '"label": "ring"'
