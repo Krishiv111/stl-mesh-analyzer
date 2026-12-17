@@ -16,7 +16,8 @@ add_library(stlmesh
   src/stl_io.cpp
   src/analysis.cpp
   src/quality.cpp
-  src/shapes.cpp)
+  src/shapes.cpp
+  src/features.cpp)
 target_include_directories(stlmesh PUBLIC include)
 if(MSVC)
   target_compile_options(stlmesh PRIVATE /W4)
@@ -67,7 +68,8 @@ if(STL_BUILD_TESTS)
   add_executable(stlmesh_tests
     tests/test_io.cpp
     tests/test_analysis.cpp
-    tests/test_quality.cpp)
+    tests/test_quality.cpp
+    tests/test_features.cpp)
   target_link_libraries(stlmesh_tests PRIVATE stlmesh GTest::gtest_main)
   include(GoogleTest)
   gtest_discover_tests(stlmesh_tests)
