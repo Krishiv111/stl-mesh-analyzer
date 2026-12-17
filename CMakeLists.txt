@@ -17,7 +17,8 @@ add_library(stlmesh
   src/analysis.cpp
   src/quality.cpp
   src/shapes.cpp
-  src/features.cpp)
+  src/features.cpp
+  src/parts.cpp)
 target_include_directories(stlmesh PUBLIC include)
 if(MSVC)
   target_compile_options(stlmesh PRIVATE /W4)
@@ -30,6 +31,9 @@ target_link_libraries(stlcheck PRIVATE stlmesh)
 
 add_executable(stlgen apps/stlgen.cpp)
 target_link_libraries(stlgen PRIVATE stlmesh)
+
+add_executable(stldataset apps/stldataset.cpp)
+target_link_libraries(stldataset PRIVATE stlmesh)
 
 if(STL_BUILD_VIEWER)
   find_package(OpenGL REQUIRED)

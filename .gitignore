@@ -3,3 +3,4 @@ samples/
 .cache/
 compile_commands.json
 ml/.venv/
+ml/data/

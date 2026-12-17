@@ -1,0 +1,27 @@
+held-out accuracy: 0.9992  (1200 parts, unseen random seed)
+
+              precision    recall  f1-score   support
+
+       block      1.000     1.000     1.000       150
+       plate      1.000     1.000     1.000       150
+         rod      1.000     1.000     1.000       150
+      sphere      1.000     1.000     1.000       150
+        cone      0.993     1.000     0.997       150
+        ring      1.000     1.000     1.000       150
+        tube      1.000     1.000     1.000       150
+     bracket      1.000     0.993     0.997       150
+
+    accuracy                          0.999      1200
+   macro avg      0.999     0.999     0.999      1200
+weighted avg      0.999     0.999     0.999      1200
+
+confusion matrix (rows = true, cols = predicted)
+           block   plate     rod  sphere    cone    ring    tube bracket
+   block     150       0       0       0       0       0       0       0
+   plate       0     150       0       0       0       0       0       0
+     rod       0       0     150       0       0       0       0       0
+  sphere       0       0       0     150       0       0       0       0
+    cone       0       0       0       0     150       0       0       0
+    ring       0       0       0       0       0     150       0       0
+    tube       0       0       0       0       0       0     150       0
+ bracket       0       0       0       0       1       0       0     149

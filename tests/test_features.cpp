@@ -3,6 +3,8 @@
 #include <cmath>
 
 #include "stl/features.hpp"
+#include "stl/parts.hpp"
+#include "stl/quality.hpp"
 #include "stl/shapes.hpp"
 
 using namespace stl;
@@ -57,4 +59,18 @@ TEST(Features, TellsShapesApart) {
     EXPECT_GT(plate[2], 0.7);           // ...but second one large
     EXPECT_LT(rod[2], 0.1);             // long: both small
     EXPECT_EQ(shapeFeatures(makeTube(5, 4, 10, 64))[6], 1.0f);  // a hole through it
+}
+
+TEST(Parts, EveryRandomPartIsAClosedSolid) {
+    std::mt19937 rng(7);
+    for (int c = 0; c < int(partClasses().size()); ++c)
+        for (int i = 0; i < 5; ++i) {
+            Mesh m = randomPart(c, rng);
+            SCOPED_TRACE(partClasses()[c]);
+            QualityReport q = checkQuality(m);
+            EXPECT_TRUE(q.watertight());
+            EXPECT_TRUE(q.consistentlyOriented());
+            EXPECT_FALSE(q.insideOut);
+            EXPECT_EQ(q.genus, partClasses()[c] == "ring" || partClasses()[c] == "tube" ? 1 : 0);
+        }
 }
