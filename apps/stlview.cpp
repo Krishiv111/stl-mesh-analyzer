@@ -25,9 +25,14 @@
 #include <OpenGL/gl.h>
 #else
 #if defined(_WIN32)
+#define NOMINMAX  // otherwise windows.h turns std::min/std::max into macros
 #include <windows.h>
 #endif
 #include <GL/gl.h>
+#endif
+
+#ifndef GL_MULTISAMPLE
+#define GL_MULTISAMPLE 0x809D  // OpenGL 1.3; Windows' gl.h stops at 1.1
 #endif
 
 #include <algorithm>
